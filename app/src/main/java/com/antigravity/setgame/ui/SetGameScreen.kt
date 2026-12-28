@@ -129,7 +129,12 @@ fun SetGameScreen(
                 elapsedSeconds = gameState.elapsedSeconds,
                 isPaused = gameState.isPaused,
                 isGameOver = gameState.isGameOver,
+                isDarkTheme = palette.isDark,
                 onTogglePause = viewModel::togglePause,
+                onToggleTheme = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.toggleDarkMode(palette.isDark)
+                },
                 onOpenRules = { showRules = true },
                 onOpenSettings = { showSettings = true }
             )

@@ -27,8 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.setgame.ui.theme.LocalSetPalette
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 fun formatElapsedTime(totalSeconds: Int): String {
     val safe = totalSeconds.coerceAtLeast(0)
@@ -53,7 +60,9 @@ fun TopHudBar(
     elapsedSeconds: Int,
     isPaused: Boolean,
     isGameOver: Boolean,
+    isDarkTheme: Boolean,
     onTogglePause: () -> Unit,
+    onToggleTheme: () -> Unit,
     onOpenRules: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -63,13 +72,13 @@ fun TopHudBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             HudStatPill(label = "Deck", value = deckCount.toString())
             HudStatPill(label = "Sets", value = setsFound.toString())
@@ -80,7 +89,7 @@ fun TopHudBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -98,7 +107,7 @@ fun TopHudBar(
                     }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -110,7 +119,7 @@ fun TopHudBar(
                         ),
                         color = palette.textPrimary
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     if (isPaused) {
                         Icon(
                             imageVector = Icons.Rounded.PlayArrow,
@@ -132,7 +141,38 @@ fun TopHudBar(
                 color = palette.hudSurface,
                 border = BorderStroke(1.dp, palette.cardBorder),
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onToggleTheme)
+                    .semantics {
+                        contentDescription = if (isDarkTheme) {
+                            "Switch to light mode"
+                        } else {
+                            "Switch to dark mode"
+                        }
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isDarkTheme) {
+                        SunIcon(
+                            color = palette.hintBorder,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        MoonIcon(
+                            color = palette.textPrimary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = palette.hudSurface,
+                border = BorderStroke(1.dp, palette.cardBorder),
+                modifier = Modifier
+                    .size(34.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onOpenRules)
                     .semantics { contentDescription = "How to play" }
@@ -152,7 +192,7 @@ fun TopHudBar(
                 color = palette.hudSurface,
                 border = BorderStroke(1.dp, palette.cardBorder),
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onOpenSettings)
                     .semantics { contentDescription = "Settings" }
@@ -162,7 +202,7 @@ fun TopHudBar(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = null,
                         tint = palette.textPrimary,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -182,7 +222,7 @@ private fun HudStatPill(
         border = BorderStroke(1.dp, palette.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -227,5 +267,78 @@ private fun PauseBarsIcon(
             size = Size(barWidth, barHeight),
             cornerRadius = corner
         )
+    }
+}
+
+@Composable
+private fun SunIcon(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val minDim = size.minDimension
+        val coreRadius = minDim * 0.21f
+        val rayInner = minDim * 0.32f
+        val rayOuter = minDim * 0.44f
+        val strokeWidth = minDim * 0.095f
+
+        drawCircle(
+            color = color,
+            radius = coreRadius,
+            center = Offset(cx, cy)
+        )
+
+        for (i in 0 until 8) {
+            val angle = i * (PI / 4.0)
+            val dx = cos(angle).toFloat()
+            val dy = sin(angle).toFloat()
+            drawLine(
+                color = color,
+                start = Offset(cx + dx * rayInner, cy + dy * rayInner),
+                end = Offset(cx + dx * rayOuter, cy + dy * rayOuter),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoonIcon(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val r = size.minDimension * 0.37f
+        val outerCenter = Offset(w * 0.49f, h * 0.52f)
+        val cutoutR = size.minDimension * 0.32f
+        val cutoutCenter = Offset(w * 0.66f, h * 0.36f)
+
+        val outerPath = Path().apply {
+            addOval(
+                Rect(
+                    left = outerCenter.x - r,
+                    top = outerCenter.y - r,
+                    right = outerCenter.x + r,
+                    bottom = outerCenter.y + r
+                )
+            )
+        }
+        val cutoutPath = Path().apply {
+            addOval(
+                Rect(
+                    left = cutoutCenter.x - cutoutR,
+                    top = cutoutCenter.y - cutoutR,
+                    right = cutoutCenter.x + cutoutR,
+                    bottom = cutoutCenter.y + cutoutR
+                )
+            )
+        }
+        val crescent = Path.combine(PathOperation.Difference, outerPath, cutoutPath)
+        drawPath(path = crescent, color = color)
     }
 }

@@ -403,6 +403,10 @@ class SetGameViewModel(
         store.saveSettings(updated)
     }
 
+    fun toggleDarkMode(currentlyDark: Boolean) {
+        setThemePreference(if (currentlyDark) ThemePreference.LIGHT else ThemePreference.DARK)
+    }
+
     fun setColorblindPalette(enabled: Boolean) {
         val updated = _settings.value.copy(colorblindPalette = enabled)
         _settings.value = updated
