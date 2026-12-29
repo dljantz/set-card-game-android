@@ -29,11 +29,14 @@ android {
         }
     }
 
+    val releaseStoreFilePath = signingProps.getProperty("storeFile")
+    val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
+        rootProject.file(releaseStoreFilePath).exists()
+
     signingConfigs {
         create("release") {
-            val storeFilePath = signingProps.getProperty("storeFile")
-            if (!storeFilePath.isNullOrBlank()) {
-                storeFile = rootProject.file(storeFilePath)
+            if (hasReleaseSigning) {
+                storeFile = rootProject.file(releaseStoreFilePath)
                 storePassword = signingProps.getProperty("storePassword")
                 keyAlias = signingProps.getProperty("keyAlias")
                 keyPassword = signingProps.getProperty("keyPassword")
@@ -45,7 +48,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
